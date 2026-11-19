@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Inicio') · Trekking Cusco</title>
-    <!-- Pico CSS (estilo limpio sin configuración extra) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <style>
         :root {
@@ -14,6 +13,31 @@
         nav {
             border-bottom: 1px solid #e0e0e0;
             margin-bottom: 1.5rem;
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+        .badge-success { background: #e8f5e9; color: #1b5e20; }
+        .badge-warning { background: #fff8e1; color: #f57f17; }
+        .badge-info    { background: #e3f2fd; color: #0d47a1; }
+        .badge-danger  { background: #ffebee; color: #b71c1c; }
+        .acciones {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .acciones form {
+            margin: 0;
+        }
+        .btn-sm {
+            padding: 0.25rem 0.6rem;
+            font-size: 0.82rem;
+            margin-bottom: 0;
         }
         footer {
             margin-top: 3rem;
@@ -33,10 +57,10 @@
             </ul>
             <ul>
                 <li><a href="{{ route('home') }}">Inicio</a></li>
-                <li><a href="#">Equipos</a></li>
-                <li><a href="#">Clientes</a></li>
-                <li><a href="#">Alquileres</a></li>
-                <li><a href="#">Almacén</a></li>
+                <li><a href="{{ route('clientes.index') }}">Clientes</a></li>
+                <li><a href="{{ route('personal-almacen.index') }}">Personal Almacén</a></li>
+                <li><a href="{{ route('alquileres.index') }}">Alquileres</a></li>
+                <li><a href="{{ route('devoluciones.index') }}">Devoluciones</a></li>
             </ul>
         </nav>
     </header>
@@ -45,6 +69,23 @@
         @if(session('success'))
             <article style="background-color: #e8f5e9; border-left: 4px solid #2e7d32; color: #1b5e20;">
                 {{ session('success') }}
+            </article>
+        @endif
+
+        @if(session('error'))
+            <article style="background-color: #ffebee; border-left: 4px solid #c62828; color: #b71c1c;">
+                {{ session('error') }}
+            </article>
+        @endif
+
+        @if($errors->any())
+            <article style="background-color: #fff3e0; border-left: 4px solid #ef6c00; color: #e65100;">
+                <strong>Corrige los siguientes errores:</strong>
+                <ul style="margin-bottom: 0;">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             </article>
         @endif
 
