@@ -13,7 +13,11 @@ Route::get('/', function () {
 Route::resource('clientes', ClienteController::class);
 
 Route::resource('personal-almacen', PersonalAlmacenController::class)
-    ->parameters(['personal-almacen' => 'personalAlmacen']);
+    ->parameters(['personal-almacen' => 'personalAlmacen'])
+    ->except(['destroy']);
+
+Route::patch('personal-almacen/{personalAlmacen}/estado', [PersonalAlmacenController::class, 'cambiarEstado'])
+    ->name('personal-almacen.estado');
 
 Route::resource('alquileres', AlquilerController::class)
     ->parameters(['alquileres' => 'alquiler']);
