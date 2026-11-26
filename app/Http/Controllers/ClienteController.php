@@ -2,103 +2,80 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreClienteRequest;
+use App\Http\Requests\UpdateClienteRequest;
 use App\Models\Cliente;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class ClienteController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request)
     {
-        $buscar = $request->string('buscar')->trim()->toString();
+        $buscar = trim($request->input('buscar', ''));
 
         $clientes = Cliente::query()
-            ->withCount('alquileres')
-            ->when($buscar !== '', function ($query) use ($buscar) {
-                $query->where('documento', 'ilike', "%{$buscar}%")
-                    ->orWhere('nombres', 'ilike', "%{$buscar}%")
-                    ->orWhere('apellidos', 'ilike', "%{$buscar}%");
+            ->when($buscar, function ($consulta, $buscar) {
+                $consulta->where(function ($q) use ($buscar) {
+                    $q->where('documento', 'like', "$buscar%")
+                      ->orWhere('apellidos', 'ilike', "%$buscar%")
+                      ->orWhere('nombres', 'ilike', "%$buscar%");
+                });
             })
-            ->orderByDesc('id')
+            ->withCount('alquileres')
+            ->orderBy('apellidos')
+            ->orderBy('nombres')
             ->paginate(10)
             ->withQueryString();
 
         return view('clientes.index', compact('clientes', 'buscar'));
     }
 
-    public function create(): View
+    public function create()
     {
-        return view('clientes.create');
+        return view('clientes.create', ['cliente' => new Cliente()]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreClienteRequest $request)
     {
-        $datos = $request->validate([
-            'documento'        => ['required', 'string', 'max:20', 'unique:clientes,documento'],
-            'nombres'          => ['required', 'string', 'max:100'],
-            'apellidos'        => ['required', 'string', 'max:100'],
-            'fecha_nacimiento' => ['required', 'date', 'before_or_equal:' . now()->subYears(18)->format('Y-m-d')],
-            'nacionalidad'     => ['required', 'string', 'max:60'],
-            'telefono'         => ['nullable', 'string', 'max:25'],
-            'correo'           => ['nullable', 'email', 'max:120'],
-        ], [
-            'fecha_nacimiento.before_or_equal' => 'El cliente debe ser mayor de 18 años para alquilar equipos.',
-        ]);
+        $cliente = Cliente::create($request->validated());
 
-        Cliente::create($datos);
-
-        return redirect()
-            ->route('clientes.index')
-            ->with('success', 'Cliente registrado correctamente.');
+        return redirect()->route('clientes.show', $cliente)
+            ->with('ok', 'Cliente registrado correctamente.');
     }
 
-    public function show(Cliente $cliente): View
+    public function show(Cliente $cliente)
     {
-        $cliente->load(['alquileres' => fn ($query) => $query->with('personalAlmacen', 'devolucion')->latest()]);
+        $alquileres = $cliente->alquileres()
+            ->with(['personalAlmacen', 'devolucion'])
+            ->latest('fecha_salida')
+            ->take(5)
+            ->get();
 
-        return view('clientes.show', compact('cliente'));
+        return view('clientes.show', compact('cliente', 'alquileres'));
     }
 
-    public function edit(Cliente $cliente): View
+    public function edit(Cliente $cliente)
     {
         return view('clientes.edit', compact('cliente'));
     }
 
-    public function update(Request $request, Cliente $cliente): RedirectResponse
+    public function update(UpdateClienteRequest $request, Cliente $cliente)
     {
-        $datos = $request->validate([
-            'documento'        => ['required', 'string', 'max:20', Rule::unique('clientes', 'documento')->ignore($cliente->id)],
-            'nombres'          => ['required', 'string', 'max:100'],
-            'apellidos'        => ['required', 'string', 'max:100'],
-            'fecha_nacimiento' => ['required', 'date', 'before_or_equal:' . now()->subYears(18)->format('Y-m-d')],
-            'nacionalidad'     => ['required', 'string', 'max:60'],
-            'telefono'         => ['nullable', 'string', 'max:25'],
-            'correo'           => ['nullable', 'email', 'max:120'],
-        ], [
-            'fecha_nacimiento.before_or_equal' => 'El cliente debe ser mayor de 18 años para alquilar equipos.',
-        ]);
+        $cliente->update($request->validated());
 
-        $cliente->update($datos);
-
-        return redirect()
-            ->route('clientes.index')
-            ->with('success', 'Datos del cliente actualizados.');
+        return redirect()->route('clientes.show', $cliente)
+            ->with('ok', 'Datos del cliente actualizados.');
     }
 
-    public function destroy(Cliente $cliente): RedirectResponse
+    public function destroy(Cliente $cliente)
     {
         if ($cliente->alquileres()->exists()) {
-            return redirect()
-                ->route('clientes.index')
-                ->with('error', 'No se puede eliminar el cliente porque tiene alquileres registrados.');
+            return back()->with('error', 'No se puede eliminar: el cliente tiene alquileres registrados.');
         }
 
         $cliente->delete();
 
-        return redirect()
-            ->route('clientes.index')
-            ->with('success', 'Cliente eliminado correctamente.');
+        return redirect()->route('clientes.index')
+            ->with('ok', 'Cliente eliminado.');
     }
 }
