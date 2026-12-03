@@ -5,6 +5,7 @@ use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\DevolucionController;
 use App\Http\Controllers\PersonalAlmacenController;
 use App\Http\Controllers\SesionController;
+use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
 // Solo para quien NO ha iniciado sesión
@@ -32,6 +33,10 @@ Route::middleware('auth')->group(function () {
             ->except(['destroy']);
         Route::patch('personal-almacen/{personalAlmacen}/cambiar-estado', [PersonalAlmacenController::class, 'cambiarEstado'])
             ->name('personal-almacen.cambiar-estado');
+
+        Route::resource('usuarios', UsuarioController::class)
+            ->parameters(['usuarios' => 'usuario'])
+            ->except(['show']);
     });
 
     // Administrador y Atención al cliente
