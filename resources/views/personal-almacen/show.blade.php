@@ -1,66 +1,46 @@
 @extends('layouts.app')
 
-@section('title', 'Detalle de Personal')
+@section('titulo', 'Ficha del trabajador')
 
-@section('content')
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <h2 style="margin: 0;">Detalle del Personal de Almacén</h2>
-        <div class="acciones">
-            <a href="{{ route('personal-almacen.edit', $personalAlmacen) }}" role="button" class="secondary">Editar</a>
-            <a href="{{ route('personal-almacen.index') }}" role="button" class="outline">Volver</a>
-        </div>
-    </div>
+@section('contenido')
+    <hgroup>
+        <h1>{{ $trabajador->apellidos }}, {{ $trabajador->nombres }}</h1>
+        <p>Código {{ $trabajador->codigo_empleado }} · DNI {{ $trabajador->dni }} · <x-estado :activo="$trabajador->activo" /></p>
+    </hgroup>
 
     <article>
-        <div class="grid">
-            <div>
-                <p><strong>Nombre Completo:</strong> {{ $personalAlmacen->nombres }} {{ $personalAlmacen->apellidos }}</p>
-                <p><strong>Código de Empleado:</strong> {{ $personalAlmacen->codigo_empleado }}</p>
-                <p><strong>DNI:</strong> {{ $personalAlmacen->dni }}</p>
-            </div>
-            <div>
-                <p><strong>Turno:</strong> {{ $personalAlmacen->turno }}</p>
-                <p><strong>Estado:</strong>
-                    @if($personalAlmacen->activo)
-                        <span class="badge badge-success">Activo</span>
-                    @else
-                        <span class="badge badge-danger">Inactivo</span>
-                    @endif
-                </p>
-                <p><strong>Usuario Vinculado:</strong> {{ $personalAlmacen->user ? $personalAlmacen->user->name . ' (' . $personalAlmacen->user->email . ')' : 'Sin cuenta vinculada' }}</p>
-            </div>
-        </div>
+        <p><strong>Turno de trabajo:</strong> {{ $trabajador->turno }}</p>
+        <p><strong>Cuenta de acceso:</strong>
+            @if ($trabajador->user)
+                {{ $trabajador->user->name }} ({{ $trabajador->user->email }})
+            @else
+                Sin cuenta vinculada
+            @endif
+        </p>
     </article>
 
-    <h3>Alquileres Atendidos ({{ $personalAlmacen->alquileres->count() }})</h3>
-    <figure>
-        <table class="striped">
-            <thead>
-                <tr>
-                    <th>Salida</th>
-                    <th>Retorno</th>
-                    <th>Cliente</th>
-                    <th>Equipos</th>
-                    <th>Estado</th>
-                    <th>Acción</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($personalAlmacen->alquileres as $alquiler)
-                    <tr>
-                        <td>{{ $alquiler->fecha_salida?->format('d/m/Y H:i') }}</td>
-                        <td>{{ $alquiler->fecha_retorno?->format('d/m/Y H:i') }}</td>
-                        <td>{{ $alquiler->cliente?->apellidos }}, {{ $alquiler->cliente?->nombres }}</td>
-                        <td>{{ \Illuminate\Support\Str::limit($alquiler->equipo_detalle, 50) }}</td>
-                        <td><span class="badge badge-info">{{ ucfirst($alquiler->estado) }}</span></td>
-                        <td><a href="{{ route('alquileres.show', $alquiler) }}" role="button" class="outline btn-sm">Ver</a></td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" style="text-align: center;">Este trabajador aún no ha atendido alquileres.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </figure>
+    <h2>Últimos alquileres atendidos</h2>
+    @forelse ($alquileres as $alquiler)
+        <p>
+            <strong>{{ $alquiler->codigo_contrato }}</strong> ·
+            Salida: {{ $alquiler->fecha_salida->format('d/m/Y H:i') }} ·
+            Cliente: {{ $alquiler->cliente->apellidos }}, {{ $alquiler->cliente->nombres }} ·
+            Estado: {{ ucfirst($alquiler->estado) }}
+        </p>
+    @empty
+        <p>Este trabajador aún no ha atendido alquileres.</p>
+    @endforelse
+
+    <div class="acciones">
+        <a href="{{ route('personal-almacen.edit', $trabajador) }}" role="button">Editar</a>
+        <form method="POST" action="{{ route('personal-almacen.cambiar-estado', $trabajador) }}"
+              onsubmit="return confirm('¿Confirmar el cambio de estado de este trabajador?')">
+            @csrf
+            @method('PATCH')
+            <button type="submit" class="secondary">
+                {{ $trabajador->activo ? 'Desactivar trabajador' : 'Reactivar trabajador' }}
+            </button>
+        </form>
+        <a href="{{ route('personal-almacen.index') }}">Volver al listado</a>
+    </div>
 @endsection

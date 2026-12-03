@@ -2,123 +2,117 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StorePersonalAlmacenRequest;
+use App\Http\Requests\UpdatePersonalAlmacenRequest;
 use App\Models\PersonalAlmacen;
 use App\Models\User;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class PersonalAlmacenController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request)
     {
-        $buscar = $request->string('buscar')->trim()->toString();
+        $buscar = trim($request->input('buscar', ''));
+        $turno  = $request->input('turno', '');
+        $estado = $request->input('estado', 'activos');
 
         $personal = PersonalAlmacen::query()
             ->with('user')
             ->withCount('alquileres')
-            ->when($buscar !== '', function ($query) use ($buscar) {
-                $query->where('dni', 'ilike', "%{$buscar}%")
-                    ->orWhere('codigo_empleado', 'ilike', "%{$buscar}%")
-                    ->orWhere('nombres', 'ilike', "%{$buscar}%")
-                    ->orWhere('apellidos', 'ilike', "%{$buscar}%");
+            ->when($buscar, function ($consulta, $buscar) {
+                $consulta->where(function ($q) use ($buscar) {
+                    $q->where('dni', 'like', "$buscar%")
+                      ->orWhere('codigo_empleado', 'ilike', "$buscar%")
+                      ->orWhere('apellidos', 'ilike', "%$buscar%")
+                      ->orWhere('nombres', 'ilike', "%$buscar%");
+                });
             })
-            ->orderByDesc('activo')
+            ->deTurno($turno)
+            ->when($estado === 'activos', fn ($q) => $q->activos())
+            ->when($estado === 'inactivos', fn ($q) => $q->where('activo', false))
             ->orderBy('apellidos')
+            ->orderBy('nombres')
             ->paginate(10)
             ->withQueryString();
 
-        return view('personal-almacen.index', compact('personal', 'buscar'));
+        $turnos = PersonalAlmacen::TURNOS;
+
+        return view('personal-almacen.index', compact('personal', 'buscar', 'turno', 'estado', 'turnos'));
     }
 
-    public function create(): View
+    public function create()
     {
-        $usuariosDisponibles = User::where('rol', 'almacen')
-            ->whereDoesntHave('personalAlmacen')
-            ->orderBy('name')
+        return view('personal-almacen.create', [
+            'trabajador' => new PersonalAlmacen(),
+            'turnos'     => PersonalAlmacen::TURNOS,
+            'usuarios'   => $this->usuariosDisponibles(),
+        ]);
+    }
+
+    public function store(StorePersonalAlmacenRequest $request)
+    {
+        $trabajador = PersonalAlmacen::create($request->validated());
+
+        return redirect()->route('personal-almacen.show', $trabajador)
+            ->with('ok', 'Trabajador de almacén registrado correctamente.');
+    }
+
+    public function show(PersonalAlmacen $personalAlmacen)
+    {
+        $personalAlmacen->load('user');
+
+        $alquileres = $personalAlmacen->alquileres()
+            ->with(['cliente', 'devolucion'])
+            ->latest('fecha_salida')
+            ->take(5)
             ->get();
 
-        return view('personal-almacen.create', compact('usuariosDisponibles'));
-    }
-
-    public function store(Request $request): RedirectResponse
-    {
-        $datos = $request->validate([
-            'user_id'         => ['nullable', 'exists:users,id', 'unique:personal_almacen,user_id'],
-            'dni'             => ['required', 'string', 'size:8', 'unique:personal_almacen,dni'],
-            'nombres'         => ['required', 'string', 'max:100'],
-            'apellidos'       => ['required', 'string', 'max:100'],
-            'turno'           => ['required', 'string', 'max:60'],
-            'codigo_empleado' => ['required', 'string', 'max:20', 'unique:personal_almacen,codigo_empleado'],
-            'activo'          => ['nullable', 'boolean'],
+        return view('personal-almacen.show', [
+            'trabajador' => $personalAlmacen,
+            'alquileres' => $alquileres,
         ]);
-
-        $datos['activo'] = $request->boolean('activo');
-
-        PersonalAlmacen::create($datos);
-
-        return redirect()
-            ->route('personal-almacen.index')
-            ->with('success', 'Personal de almacén registrado correctamente.');
     }
 
-    public function show(PersonalAlmacen $personalAlmacen): View
+    public function edit(PersonalAlmacen $personalAlmacen)
     {
-        $personalAlmacen->load([
-            'user',
-            'alquileres' => fn ($query) => $query->with('cliente', 'devolucion')->latest(),
+        return view('personal-almacen.edit', [
+            'trabajador' => $personalAlmacen,
+            'turnos'     => PersonalAlmacen::TURNOS,
+            'usuarios'   => $this->usuariosDisponibles($personalAlmacen->user_id),
         ]);
-
-        return view('personal-almacen.show', compact('personalAlmacen'));
     }
 
-    public function edit(PersonalAlmacen $personalAlmacen): View
+    public function update(UpdatePersonalAlmacenRequest $request, PersonalAlmacen $personalAlmacen)
     {
-        $usuariosDisponibles = User::where('rol', 'almacen')
-            ->where(function ($query) use ($personalAlmacen) {
-                $query->whereDoesntHave('personalAlmacen')
-                    ->orWhere('id', $personalAlmacen->user_id);
+        $personalAlmacen->update($request->validated());
+
+        return redirect()->route('personal-almacen.show', $personalAlmacen)
+            ->with('ok', 'Datos del trabajador actualizados.');
+    }
+
+    public function cambiarEstado(PersonalAlmacen $personalAlmacen)
+    {
+        if ($personalAlmacen->activo && $personalAlmacen->alquileres()->where('estado', 'activo')->exists()) {
+            return back()->with('error', 'No se puede desactivar: tiene alquileres activos a su cargo.');
+        }
+
+        $personalAlmacen->update(['activo' => ! $personalAlmacen->activo]);
+
+        $mensaje = $personalAlmacen->activo ? 'Trabajador reactivado.' : 'Trabajador desactivado.';
+
+        return back()->with('ok', $mensaje);
+    }
+
+    private function usuariosDisponibles(?int $actualId = null)
+    {
+        return User::where('rol', 'almacen')
+            ->where(function ($q) use ($actualId) {
+                $q->whereDoesntHave('personalAlmacen');
+                if ($actualId) {
+                    $q->orWhere('id', $actualId);
+                }
             })
             ->orderBy('name')
             ->get();
-
-        return view('personal-almacen.edit', compact('personalAlmacen', 'usuariosDisponibles'));
-    }
-
-    public function update(Request $request, PersonalAlmacen $personalAlmacen): RedirectResponse
-    {
-        $datos = $request->validate([
-            'user_id'         => ['nullable', 'exists:users,id', Rule::unique('personal_almacen', 'user_id')->ignore($personalAlmacen->id)],
-            'dni'             => ['required', 'string', 'size:8', Rule::unique('personal_almacen', 'dni')->ignore($personalAlmacen->id)],
-            'nombres'         => ['required', 'string', 'max:100'],
-            'apellidos'       => ['required', 'string', 'max:100'],
-            'turno'           => ['required', 'string', 'max:60'],
-            'codigo_empleado' => ['required', 'string', 'max:20', Rule::unique('personal_almacen', 'codigo_empleado')->ignore($personalAlmacen->id)],
-            'activo'          => ['nullable', 'boolean'],
-        ]);
-
-        $datos['activo'] = $request->boolean('activo');
-
-        $personalAlmacen->update($datos);
-
-        return redirect()
-            ->route('personal-almacen.index')
-            ->with('success', 'Datos del personal actualizados.');
-    }
-
-    public function destroy(PersonalAlmacen $personalAlmacen): RedirectResponse
-    {
-        if ($personalAlmacen->alquileres()->exists()) {
-            return redirect()
-                ->route('personal-almacen.index')
-                ->with('error', 'No se puede eliminar al trabajador porque tiene alquileres atendidos. Puede marcarlo como inactivo.');
-        }
-
-        $personalAlmacen->delete();
-
-        return redirect()
-            ->route('personal-almacen.index')
-            ->with('success', 'Personal de almacén eliminado correctamente.');
     }
 }

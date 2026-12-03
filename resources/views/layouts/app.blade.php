@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Inicio') · Trekking Cusco</title>
+    <title>@yield('title', View::yieldContent('titulo', 'Inicio')) · Trekking Cusco</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <style>
         :root {
@@ -25,6 +25,18 @@
         .badge-warning { background: #fff8e1; color: #f57f17; }
         .badge-info    { background: #e3f2fd; color: #0d47a1; }
         .badge-danger  { background: #ffebee; color: #b71c1c; }
+        mark.estado-activo {
+            background: #d4edda;
+            color: #155724;
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.25rem;
+        }
+        mark.estado-inactivo {
+            background: #e2e3e5;
+            color: #383d41;
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.25rem;
+        }
         .acciones {
             display: flex;
             gap: 0.4rem;
@@ -66,9 +78,9 @@
     </header>
 
     <main class="container">
-        @if(session('success'))
+        @if(session('success') || session('ok'))
             <article style="background-color: #e8f5e9; border-left: 4px solid #2e7d32; color: #1b5e20;">
-                {{ session('success') }}
+                {{ session('success') ?? session('ok') }}
             </article>
         @endif
 
@@ -90,6 +102,7 @@
         @endif
 
         @yield('content')
+        @yield('contenido')
     </main>
 
     <footer class="container">

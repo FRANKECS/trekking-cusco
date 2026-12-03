@@ -1,77 +1,69 @@
 @extends('layouts.app')
 
-@section('title', 'Personal de Almacén')
+@section('titulo', 'Personal de almacén')
 
-@section('content')
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <h2 style="margin: 0;">👷 Personal de Almacén</h2>
-        <a href="{{ route('personal-almacen.create') }}" role="button">+ Nuevo Personal</a>
-    </div>
+@section('contenido')
+    <hgroup>
+        <h1>Personal de almacén</h1>
+        <p>{{ $personal->total() }} trabajadores encontrados</p>
+    </hgroup>
 
-    <form method="GET" action="{{ route('personal-almacen.index') }}" role="search">
-        <input type="search" name="buscar" value="{{ $buscar }}" placeholder="Buscar por DNI, código de empleado, nombres o apellidos...">
-        <button type="submit">Buscar</button>
-        @if($buscar !== '')
-            <a href="{{ route('personal-almacen.index') }}" role="button" class="secondary">Limpiar</a>
-        @endif
+    <form method="GET" action="{{ route('personal-almacen.index') }}" class="grid">
+        <input type="search" name="buscar" value="{{ $buscar }}"
+               placeholder="Buscar por DNI, código o apellidos">
+
+        <select name="turno">
+            <option value="">Todos los turnos</option>
+            @foreach ($turnos as $opcion)
+                <option value="{{ $opcion }}" @selected($turno === $opcion)>{{ $opcion }}</option>
+            @endforeach
+        </select>
+
+        <select name="estado">
+            <option value="activos" @selected($estado === 'activos')>Solo activos</option>
+            <option value="inactivos" @selected($estado === 'inactivos')>Solo inactivos</option>
+            <option value="todos" @selected($estado === 'todos')>Todos</option>
+        </select>
+
+        <button type="submit">Filtrar</button>
     </form>
 
-    <figure>
-        <table class="striped">
-            <thead>
-                <tr>
-                    <th>Código</th>
-                    <th>DNI</th>
-                    <th>Trabajador</th>
-                    <th>Turno</th>
-                    <th>Usuario Sistema</th>
-                    <th>Estado</th>
-                    <th>Atenciones</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($personal as $trabajador)
-                    <tr>
-                        <td><strong>{{ $trabajador->codigo_empleado }}</strong></td>
-                        <td>{{ $trabajador->dni }}</td>
-                        <td>{{ $trabajador->apellidos }}, {{ $trabajador->nombres }}</td>
-                        <td>{{ $trabajador->turno }}</td>
-                        <td>
-                            @if($trabajador->user)
-                                <small>{{ $trabajador->user->name }}<br>({{ $trabajador->user->email }})</small>
-                            @else
-                                <small style="color: #777;">Sin cuenta vinculada</small>
-                            @endif
-                        </td>
-                        <td>
-                            @if($trabajador->activo)
-                                <span class="badge badge-success">Activo</span>
-                            @else
-                                <span class="badge badge-danger">Inactivo</span>
-                            @endif
-                        </td>
-                        <td><span class="badge badge-info">{{ $trabajador->alquileres_count }}</span></td>
-                        <td>
-                            <div class="acciones">
-                                <a href="{{ route('personal-almacen.show', $trabajador) }}" role="button" class="outline btn-sm">Ver</a>
-                                <a href="{{ route('personal-almacen.edit', $trabajador) }}" role="button" class="secondary btn-sm">Editar</a>
-                                <form method="POST" action="{{ route('personal-almacen.destroy', $trabajador) }}" onsubmit="return confirm('¿Eliminar este registro de personal?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="contrast btn-sm">Eliminar</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="8" style="text-align: center;">No se encontró personal de almacén registrado.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </figure>
+    <p>
+        <a href="{{ route('personal-almacen.create') }}" role="button">+ Registrar trabajador</a>
+    </p>
 
-    {{ $personal->links() }}
+    <table>
+        <thead>
+            <tr>
+                <th>Código</th>
+                <th>DNI</th>
+                <th>Apellidos y nombres</th>
+                <th>Turno</th>
+                <th>Cuenta</th>
+                <th>Alquileres</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($personal as $trabajador)
+                <tr>
+                    <td>{{ $trabajador->codigo_empleado }}</td>
+                    <td>{{ $trabajador->dni }}</td>
+                    <td>{{ $trabajador->apellidos }}, {{ $trabajador->nombres }}</td>
+                    <td>{{ $trabajador->turno }}</td>
+                    <td>{{ $trabajador->user?->email ?? 'Sin cuenta' }}</td>
+                    <td>{{ $trabajador->alquileres_count }}</td>
+                    <td><x-estado :activo="$trabajador->activo" /></td>
+                    <td>
+                        <a href="{{ route('personal-almacen.show', $trabajador) }}">Ver</a>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="8">No se encontró personal con esos filtros.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    {{ $personal->links('pagination::simple-default') }}
 @endsection
