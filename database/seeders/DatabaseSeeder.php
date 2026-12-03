@@ -17,15 +17,23 @@ class DatabaseSeeder extends Seeder
         User::factory()->create([
             'name'     => 'Admin Cusco Trekking',
             'email'    => 'admin@trekkingcusco.pe',
-            'password' => bcrypt('password'),
+            'password' => 'password',
             'rol'      => 'administrador',
         ]);
 
-        // 2. Personal de almacén con acceso al sistema (2 activos)
+        // 2. Usuario Atención al cliente
+        User::factory()->create([
+            'name'     => 'Lucía Rojas',
+            'email'    => 'atencion@trekkingcusco.pe',
+            'password' => 'password',
+            'rol'      => 'atencion',
+        ]);
+
+        // 3. Personal de almacén con acceso al sistema (2 activos)
         $userPersonal1 = User::factory()->create([
             'name'     => 'Mateo Quispe',
             'email'    => 'mateo@trekkingcusco.pe',
-            'password' => bcrypt('password'),
+            'password' => 'password',
             'rol'      => 'almacen',
         ]);
 
@@ -42,7 +50,7 @@ class DatabaseSeeder extends Seeder
         $userPersonal2 = User::factory()->create([
             'name'     => 'Valeria Condori',
             'email'    => 'valeria@trekkingcusco.pe',
-            'password' => bcrypt('password'),
+            'password' => 'password',
             'rol'      => 'almacen',
         ]);
 
@@ -56,7 +64,7 @@ class DatabaseSeeder extends Seeder
             'activo'          => true,
         ]);
 
-        // 3. Personal inactivo sin cuenta de usuario (para probar restricciones)
+        // 4. Personal inactivo sin cuenta de usuario (para probar restricciones)
         PersonalAlmacen::factory()->create([
             'user_id'         => null,
             'dni'             => '73456789',
@@ -67,10 +75,10 @@ class DatabaseSeeder extends Seeder
             'activo'          => false,
         ]);
 
-        // 4. Clientes (15 turistas nacionales y extranjeros)
+        // 5. Clientes (15 turistas nacionales y extranjeros)
         $clientes = Cliente::factory(15)->create();
 
-        // 5. Alquileres (20 registros distribuidos entre el personal activo y los clientes)
+        // 6. Alquileres (20 registros distribuidos entre el personal activo y los clientes)
         $personalActivo = collect([$personal1, $personal2]);
 
         $alquileres = Alquiler::factory(20)
@@ -78,7 +86,7 @@ class DatabaseSeeder extends Seeder
             ->recycle($personalActivo)
             ->create();
 
-        // 6. Devoluciones (1 a 1 solo para los alquileres en estado 'devuelto')
+        // 7. Devoluciones (1 a 1 solo para los alquileres en estado 'devuelto')
         $alquileres->where('estado', 'devuelto')->each(function (Alquiler $alquiler) {
             Devolucion::factory()->create([
                 'alquiler_id' => $alquiler->id,
