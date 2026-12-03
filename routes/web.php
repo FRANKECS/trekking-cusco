@@ -4,23 +4,35 @@ use App\Http\Controllers\AlquilerController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\DevolucionController;
 use App\Http\Controllers\PersonalAlmacenController;
+use App\Http\Controllers\SesionController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('home');
-})->name('home');
+// Solo para quien NO ha iniciado sesión
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [SesionController::class, 'create'])
+        ->name('login');
+    Route::post('/login', [SesionController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('login.store');
+});
 
-Route::resource('clientes', ClienteController::class);
+// Solo para quien SÍ inició sesión
+Route::middleware('auth')->group(function () {
+    Route::get('/', fn () => view('home'))->name('home');
+    Route::post('/logout', [SesionController::class, 'destroy'])
+        ->name('logout');
 
-Route::resource('personal-almacen', PersonalAlmacenController::class)
-    ->parameters(['personal-almacen' => 'personalAlmacen'])
-    ->except(['destroy']);
+    Route::resource('clientes', ClienteController::class);
 
-Route::patch('personal-almacen/{personalAlmacen}/cambiar-estado', [PersonalAlmacenController::class, 'cambiarEstado'])
-    ->name('personal-almacen.cambiar-estado');
+    Route::resource('personal-almacen', PersonalAlmacenController::class)
+        ->parameters(['personal-almacen' => 'personalAlmacen'])
+        ->except(['destroy']);
+    Route::patch('personal-almacen/{personalAlmacen}/cambiar-estado', [PersonalAlmacenController::class, 'cambiarEstado'])
+        ->name('personal-almacen.cambiar-estado');
 
-Route::resource('alquileres', AlquilerController::class)
-    ->parameters(['alquileres' => 'alquiler']);
+    Route::resource('alquileres', AlquilerController::class)
+        ->parameters(['alquileres' => 'alquiler']);
 
-Route::resource('devoluciones', DevolucionController::class)
-    ->parameters(['devoluciones' => 'devolucion']);
+    Route::resource('devoluciones', DevolucionController::class)
+        ->parameters(['devoluciones' => 'devolucion']);
+});
