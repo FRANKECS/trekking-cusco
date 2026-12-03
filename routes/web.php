@@ -16,8 +16,8 @@ Route::resource('personal-almacen', PersonalAlmacenController::class)
     ->parameters(['personal-almacen' => 'personalAlmacen'])
     ->except(['destroy']);
 
-Route::patch('personal-almacen/{personalAlmacen}/estado', [PersonalAlmacenController::class, 'cambiarEstado'])
-    ->name('personal-almacen.estado');
+Route::patch('personal-almacen/{personalAlmacen}/cambiar-estado', [PersonalAlmacenController::class, 'cambiarEstado'])
+    ->name('personal-almacen.cambiar-estado');
 
 Route::resource('alquileres', AlquilerController::class)
     ->parameters(['alquileres' => 'alquiler']);
