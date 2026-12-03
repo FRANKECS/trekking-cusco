@@ -22,13 +22,27 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [SesionController::class, 'destroy'])
         ->name('logout');
 
-    Route::resource('clientes', ClienteController::class);
+    // Solo Administrador
+    Route::middleware('rol:administrador')->group(function () {
+        Route::resource('clientes', ClienteController::class)
+            ->only(['destroy']);
 
-    Route::resource('personal-almacen', PersonalAlmacenController::class)
-        ->parameters(['personal-almacen' => 'personalAlmacen'])
-        ->except(['destroy']);
-    Route::patch('personal-almacen/{personalAlmacen}/cambiar-estado', [PersonalAlmacenController::class, 'cambiarEstado'])
-        ->name('personal-almacen.cambiar-estado');
+        Route::resource('personal-almacen', PersonalAlmacenController::class)
+            ->parameters(['personal-almacen' => 'personalAlmacen'])
+            ->except(['destroy']);
+        Route::patch('personal-almacen/{personalAlmacen}/cambiar-estado', [PersonalAlmacenController::class, 'cambiarEstado'])
+            ->name('personal-almacen.cambiar-estado');
+    });
+
+    // Administrador y Atención al cliente
+    Route::middleware('rol:administrador,atencion')->group(function () {
+        Route::resource('clientes', ClienteController::class)
+            ->only(['create', 'store', 'edit', 'update']);
+    });
+
+    // Cualquier usuario con sesión (lectura de clientes al final para no chocar con /create)
+    Route::resource('clientes', ClienteController::class)
+        ->only(['index', 'show']);
 
     Route::resource('alquileres', AlquilerController::class)
         ->parameters(['alquileres' => 'alquiler']);

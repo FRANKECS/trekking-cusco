@@ -14,9 +14,11 @@
         <button type="submit">Buscar</button>
     </form>
 
-    <p>
-        <a href="{{ route('clientes.create') }}" role="button">+ Registrar cliente</a>
-    </p>
+    @if (auth()->user()->tieneRol('administrador', 'atencion'))
+        <p>
+            <a href="{{ route('clientes.create') }}" role="button">+ Registrar cliente</a>
+        </p>
+    @endif
 
     <table>
         <thead>
