@@ -43,14 +43,21 @@ Route::middleware('auth')->group(function () {
     Route::middleware('rol:administrador,atencion')->group(function () {
         Route::resource('clientes', ClienteController::class)
             ->only(['create', 'store', 'edit', 'update']);
+
+        Route::resource('alquileres', AlquilerController::class)
+            ->parameters(['alquileres' => 'alquiler'])
+            ->only(['create', 'store', 'edit', 'update']);
     });
 
-    // Cualquier usuario con sesión (lectura de clientes al final para no chocar con /create)
+    // Cualquier usuario con sesión (rutas con {id} al final para no chocar con /create)
     Route::resource('clientes', ClienteController::class)
         ->only(['index', 'show']);
 
+    Route::patch('alquileres/{alquiler}/estado', [AlquilerController::class, 'cambiarEstado'])
+        ->name('alquileres.estado');
     Route::resource('alquileres', AlquilerController::class)
-        ->parameters(['alquileres' => 'alquiler']);
+        ->parameters(['alquileres' => 'alquiler'])
+        ->only(['index', 'show']);
 
     Route::resource('devoluciones', DevolucionController::class)
         ->parameters(['devoluciones' => 'devolucion']);
