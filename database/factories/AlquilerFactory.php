@@ -6,34 +6,35 @@ use App\Models\Alquiler;
 use App\Models\Cliente;
 use App\Models\PersonalAlmacen;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Carbon;
 
-/**
- * @extends Factory<Alquiler>
- */
 class AlquilerFactory extends Factory
 {
     public function definition(): array
     {
-        $equipos = [
-            'Carpa 4 estaciones Doite + 2 bolsas de dormir -10°C + 2 colchonetas térmicas (Ruta Salkantay)',
-            'Mochila 65L Deuter + bastones de trekking fibra de carbono + linterna frontal (Camino Inca)',
-            'Bolsa de dormir pluma -15°C + crampones + polainas impermeables (Nevado Ausangate)',
-            'Kit completo pareja: Carpa térmica 3P + cocinilla a gas + set de ollas + 2 aislantes (Choquequirao)',
-            'Bastones de aluminio par + poncho impermeable + mochila ataque 30L (Laguna Humantay / Vinicunca)',
-            'Carpa alta montaña 2P + 2 bolsas de dormir -12°C + lámpara recargable (Lares Trek)',
-        ];
+        $dia = Carbon::today()->addDays(fake()->numberBetween(-3, 3));
+        while ($dia->isWeekend()) {
+            $dia->addDay();
+        }
 
-        $salida  = fake()->dateTimeBetween('-15 days', '+10 days');
-        $dias    = fake()->numberBetween(2, 6);
-        $retorno = (clone $salida)->modify("+{$dias} days");
+        $turno = fake()->randomElement(Alquiler::turnos());
+        $inicio = $dia->copy()->setTimeFromTimeString($turno);
 
         return [
             'cliente_id'          => Cliente::factory(),
             'personal_almacen_id' => PersonalAlmacen::factory(),
-            'fecha_salida'        => $salida,
-            'fecha_retorno'       => $retorno,
-            'equipo_detalle'      => fake()->randomElement($equipos),
-            'estado'              => fake()->randomElement(['reservado', 'entregado', 'devuelto', 'cancelado']),
+            'fecha_salida'        => $inicio,
+            'fecha_retorno'       => $inicio->copy()->addMinutes(Alquiler::DURACION_MINUTOS),
+            'equipo_detalle'      => fake()->randomElement([
+                'Carpa 4 estaciones + 2 bolsas de dormir -10°C',
+                'Mochila 65L + bastones de trekking + colchoneta',
+                'Kit completo Salkantay (carpa, aislante, linterna frontal)',
+                'Botas impermeables talla 42 + casaca térmica',
+                'Cocinilla portátil + juego de ollas + termo 1L',
+            ]),
+            'estado' => $inicio->isPast()
+                ? fake()->randomElement(['devuelto', 'cancelado'])
+                : fake()->randomElement(['pendiente', 'confirmado']),
         ];
     }
 }

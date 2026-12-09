@@ -39,6 +39,10 @@
             padding: 0.15rem 0.5rem;
             border-radius: 0.25rem;
         }
+        .est-pendiente  { background: #fbf4e6; color: #8a5a00; }
+        .est-confirmado { background: #e6f2ea; color: #1f6b45; }
+        .est-devuelto   { background: #e8f0f8; color: #2d5b8a; }
+        .est-cancelado  { background: #f6e3e3; color: #b3261e; }
         .acciones {
             display: flex;
             gap: 0.4rem;
@@ -81,6 +85,9 @@
                         @endif
                     @endif
                     <li><a href="{{ route('alquileres.index') }}">Alquileres</a></li>
+                    @if (Route::has('agenda'))
+                        <li><a href="{{ route('agenda') }}">Agenda</a></li>
+                    @endif
                     <li><a href="{{ route('devoluciones.index') }}">Devoluciones</a></li>
                 </ul>
                 <ul>
