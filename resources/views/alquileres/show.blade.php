@@ -1,44 +1,68 @@
 @extends('layouts.app')
 
-@section('title', 'Detalle de Alquiler')
+@section('titulo', 'Alquiler #' . $alquiler->id)
 
-@section('content')
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <h2 style="margin: 0;">Detalle del Alquiler #{{ $alquiler->id }}</h2>
-        <div class="acciones">
-            @if($alquiler->estado === 'entregado' && !$alquiler->devolucion)
-                <a href="{{ route('devoluciones.create', ['alquiler_id' => $alquiler->id]) }}" role="button">Registrar Devolución</a>
-            @endif
-            @if(!$alquiler->devolucion)
-                <a href="{{ route('alquileres.edit', $alquiler) }}" role="button" class="secondary">Editar</a>
-            @endif
-            <a href="{{ route('alquileres.index') }}" role="button" class="outline">Volver</a>
-        </div>
-    </div>
+@section('contenido')
+    <hgroup>
+        <h1>Alquiler #{{ $alquiler->id }}</h1>
+        <p>{{ $alquiler->fecha_salida->format('d/m/Y H:i') }} ·
+           <x-estado-alquiler :estado="$alquiler->estado" /></p>
+    </hgroup>
 
     <article>
-        <div class="grid">
-            <div>
-                <p><strong>Cliente:</strong> <a href="{{ route('clientes.show', $alquiler->cliente) }}">{{ $alquiler->cliente?->nombres }} {{ $alquiler->cliente?->apellidos }}</a> ({{ $alquiler->cliente?->documento }})</p>
-                <p><strong>Atendido por:</strong> <a href="{{ route('personal-almacen.show', $alquiler->personalAlmacen) }}">{{ $alquiler->personalAlmacen?->nombres }} {{ $alquiler->personalAlmacen?->apellidos }}</a></p>
-                <p><strong>Estado:</strong> <span class="badge badge-info">{{ ucfirst($alquiler->estado) }}</span></p>
-            </div>
-            <div>
-                <p><strong>Fecha de Salida:</strong> {{ $alquiler->fecha_salida?->format('d/m/Y H:i') }}</p>
-                <p><strong>Fecha de Retorno:</strong> {{ $alquiler->fecha_retorno?->format('d/m/Y H:i') }}</p>
-            </div>
-        </div>
-        <hr>
-        <p><strong>Detalle de Equipos:</strong><br>{{ $alquiler->equipo_detalle }}</p>
+        <p><strong>Cliente:</strong>
+            <a href="{{ route('clientes.show', $alquiler->cliente) }}">
+                {{ $alquiler->cliente->apellidos }}, {{ $alquiler->cliente->nombres }}
+            </a>
+            (Doc. {{ $alquiler->cliente->documento }})</p>
+        <p><strong>Encargado de almacén:</strong>
+            {{ $alquiler->personalAlmacen->apellidos }}, {{ $alquiler->personalAlmacen->nombres }}
+            · {{ $alquiler->personalAlmacen->turno }} ({{ $alquiler->personalAlmacen->codigo_empleado }})</p>
+        <p><strong>Salida:</strong> {{ $alquiler->fecha_salida->format('d/m/Y H:i') }}</p>
+        <p><strong>Retorno programado:</strong> {{ $alquiler->fecha_retorno->format('d/m/Y H:i') }}</p>
+        <p><strong>Equipo alquilado:</strong> {{ $alquiler->equipo_detalle }}</p>
     </article>
 
-    @if($alquiler->devolucion)
-        <h3>Devolución Registrada</h3>
+    <div class="acciones">
+        @can('update', $alquiler)
+            <a href="{{ route('alquileres.edit', $alquiler) }}" role="button">Editar</a>
+        @endcan
+
+        @can('cambiarEstado', $alquiler)
+            @foreach ($alquiler->transicionesPermitidas() as $destino)
+                <form method="POST" action="{{ route('alquileres.estado', $alquiler) }}"
+                      @if ($destino === 'cancelado')
+                          onsubmit="return confirm('¿Seguro que deseas cancelar este alquiler?')"
+                      @endif>
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="estado" value="{{ $destino }}">
+                    <button type="submit"
+                            class="{{ $destino === 'cancelado' ? 'secondary' : '' }}">
+                        {{ \App\Models\Alquiler::ACCIONES[$destino] }}
+                    </button>
+                </form>
+            @endforeach
+        @endcan
+
+        <a href="{{ route('alquileres.index') }}">Volver</a>
+    </div>
+
+    <h2>Devolución</h2>
+    @if ($alquiler->devolucion)
         <article>
-            <p><strong>Estado del Equipo al Retorno:</strong> {{ $alquiler->devolucion->estado_equipo }}</p>
-            <p><strong>Observaciones / Daños:</strong> {{ $alquiler->devolucion->observaciones_danos ?? 'Sin observaciones' }}</p>
-            <p><strong>Penalidad Aplicada:</strong> S/ {{ number_format((float) $alquiler->devolucion->penalidad, 2) }}</p>
-            <a href="{{ route('devoluciones.show', $alquiler->devolucion) }}" role="button" class="outline btn-sm">Ver Ficha de Devolución</a>
+            <p><strong>Devuelto el:</strong> {{ $alquiler->devolucion->fecha_devolucion->format('d/m/Y H:i') }}</p>
+            <p><strong>Estado del equipo:</strong> {{ ucfirst($alquiler->devolucion->estado_equipo) }}</p>
+            <p><strong>Observaciones:</strong> {{ $alquiler->devolucion->observaciones ?: '—' }}</p>
+            <a href="{{ route('devoluciones.show', $alquiler->devolucion) }}">Ver devolución</a>
         </article>
+    @elseif ($alquiler->estado === 'confirmado')
+        <p>Pendiente de devolución.
+            <a href="{{ route('devoluciones.create', ['alquiler' => $alquiler->id]) }}">
+                Registrar devolución
+            </a>
+        </p>
+    @else
+        <p>No aplica en estado <em>{{ $alquiler->estado }}</em>.</p>
     @endif
 @endsection
