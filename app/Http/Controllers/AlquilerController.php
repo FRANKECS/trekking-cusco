@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AlquilerRequest;
+use App\Http\Requests\StoreAlquilerRequest;
 use App\Models\Alquiler;
+use App\Models\Cliente;
 use App\Models\PersonalAlmacen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -35,7 +38,7 @@ class AlquilerController extends Controller
                 $q->whereHas('cliente', function ($c) use ($buscar) {
                     $c->where(function ($c) use ($buscar) {
                         $c->where('apellidos', 'ilike', "%$buscar%")
-                          ->orWhere('dni', 'like', "$buscar%");
+                          ->orWhere('documento', 'like', "$buscar%");
                     });
                 });
             })
@@ -47,5 +50,52 @@ class AlquilerController extends Controller
             'alquileres' => $alquileres,
             'encargados' => PersonalAlmacen::orderBy('apellidos')->get(),
         ]);
+    }
+
+    public function create(Request $request)
+    {
+        $alquiler = new Alquiler([
+            'cliente_id'          => $request->query('cliente'),
+            'personal_almacen_id' => $request->query('encargado'),
+        ]);
+
+        return view('alquileres.create', $this->datosFormulario(
+            $alquiler, $request->query('fecha'), $request->query('hora')));
+    }
+
+    public function store(StoreAlquilerRequest $request)
+    {
+        $alquiler = Alquiler::create($this->datosDe($request) + ['estado' => 'pendiente']);
+
+        return redirect()->route('alquileres.show', $alquiler)
+            ->with('ok', 'Alquiler programado para el '
+                . $alquiler->fecha_salida->format('d/m/Y H:i') . '.');
+    }
+
+    private function datosFormulario(Alquiler $alquiler, ?string $fecha, ?string $hora): array
+    {
+        return [
+            'alquiler'   => $alquiler,
+            'clientes'   => Cliente::orderBy('apellidos')->orderBy('nombres')->get(),
+            'encargados' => PersonalAlmacen::activos()->orderBy('apellidos')->get(),
+            'turnos'     => Alquiler::turnos(),
+            'fecha'      => $fecha,
+            'hora'       => $hora,
+        ];
+    }
+
+    // Calcula el fin del alquiler: salida + duración (RN02)
+    private function datosDe(AlquilerRequest $request): array
+    {
+        $datos  = $request->validated();
+        $inicio = Carbon::parse($datos['fecha_salida']);
+
+        return [
+            'cliente_id'          => $datos['cliente_id'],
+            'personal_almacen_id' => $datos['personal_almacen_id'],
+            'fecha_salida'        => $inicio,
+            'fecha_retorno'       => $inicio->copy()->addMinutes(Alquiler::DURACION_MINUTOS),
+            'equipo_detalle'      => $datos['equipo_detalle'],
+        ];
     }
 }

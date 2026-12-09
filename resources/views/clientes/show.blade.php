@@ -17,10 +17,9 @@
     <h2>Últimos alquileres</h2>
     @forelse ($alquileres as $alquiler)
         <p>
-            <strong>{{ $alquiler->codigo_contrato }}</strong> ·
             Salida: {{ $alquiler->fecha_salida->format('d/m/Y H:i') }} ·
-            Ruta: {{ $alquiler->ruta_destino }} ·
-            Estado: {{ ucfirst($alquiler->estado) }} ·
+            Equipo: {{ $alquiler->equipo_detalle }} ·
+            <x-estado-alquiler :estado="$alquiler->estado" /> ·
             Atendido por: {{ $alquiler->personalAlmacen->apellidos }}
         </p>
     @empty
@@ -29,6 +28,8 @@
 
     <div class="acciones">
         @if (auth()->user()->tieneRol('administrador', 'atencion'))
+            <a href="{{ route('alquileres.create', ['cliente' => $cliente->id]) }}"
+               role="button">Programar alquiler</a>
             <a href="{{ route('clientes.edit', $cliente) }}" role="button">Editar</a>
         @endif
 
