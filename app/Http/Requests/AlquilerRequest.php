@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Alquiler;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class AlquilerRequest extends FormRequest
@@ -50,6 +51,43 @@ class AlquilerRequest extends FormRequest
             'fecha_salida.after'           => 'El alquiler debe programarse en una fecha y hora futura.',
             'equipo_detalle.required'      => 'Escribe el detalle del equipo a alquilar.',
             'equipo_detalle.max'           => 'El detalle del equipo no puede pasar de 200 caracteres.',
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function ($validator) {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $inicio = Carbon::parse($this->input('fecha_salida'));
+                $fin    = $inicio->copy()->addMinutes(Alquiler::DURACION_MINUTOS);
+                $actual = $this->route('alquiler')?->id;
+
+                $encargadoOcupado = Alquiler::query()
+                    ->where('personal_almacen_id', $this->input('personal_almacen_id'))
+                    ->when($actual, fn ($q) => $q->where('id', '!=', $actual))
+                    ->queSeCruzan($inicio, $fin)
+                    ->exists();
+
+                if ($encargadoOcupado) {
+                    $validator->errors()->add('hora',
+                        'El encargado ya tiene un alquiler programado en ese horario.');
+                }
+
+                $clienteOcupado = Alquiler::query()
+                    ->where('cliente_id', $this->input('cliente_id'))
+                    ->when($actual, fn ($q) => $q->where('id', '!=', $actual))
+                    ->queSeCruzan($inicio, $fin)
+                    ->exists();
+
+                if ($clienteOcupado) {
+                    $validator->errors()->add('hora',
+                        'El cliente ya tiene otro alquiler programado en ese horario.');
+                }
+            },
         ];
     }
 }
