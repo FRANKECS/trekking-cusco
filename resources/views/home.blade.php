@@ -1,36 +1,93 @@
 @extends('layouts.app')
 
-@section('title', 'Panel Principal')
+@section('titulo', 'Inicio')
 
-@section('content')
+@section('contenido')
+    @php
+        $user = auth()->user();
+        $hoy = today();
+    @endphp
+
     <hgroup>
-        <h1>Sistema de Alquiler de Equipos de Trekking</h1>
-        <p>Gestión de turistas, personal de almacén, reservas, entregas y devoluciones en Cusco.</p>
+        <h1>Hola, {{ $user->name }}</h1>
+        <p>Rol: <strong>{{ $user->nombreRol() }}</strong> · {{ $hoy->format('d/m/Y') }}</p>
     </hgroup>
 
-    <div class="grid">
-        <article>
-            <header><strong>🧳 Clientes Turistas</strong></header>
-            <p>Registro de visitantes nacionales y extranjeros mayores de edad, documentos e historial de rutas.</p>
-            <footer><a href="{{ route('clientes.index') }}" role="button" class="outline">Ir a Clientes</a></footer>
-        </article>
+    @if ($user->tieneRol('almacen'))
+        @php
+            $misHoy = \App\Models\Alquiler::visiblesPara($user)
+                ->delDia($hoy)
+                ->with('cliente')
+                ->orderBy('fecha_salida')
+                ->get();
+        @endphp
 
-        <article>
-            <header><strong>👷 Personal de Almacén</strong></header>
-            <p>Control de turnos, códigos de empleado, vinculación de cuentas y estado operativo activo/inactivo.</p>
-            <footer><a href="{{ route('personal-almacen.index') }}" role="button" class="outline">Ir a Personal</a></footer>
-        </article>
+        <div class="acciones">
+            <a href="{{ route('agenda') }}" role="button">Ver mi agenda de hoy</a>
+            <a href="{{ route('alquileres.index') }}" role="button" class="outline">Mis alquileres</a>
+            <a href="{{ route('devoluciones.index') }}" role="button" class="outline">Devoluciones</a>
+        </div>
 
-        <article>
-            <header><strong>🧾 Alquileres de Equipos</strong></header>
-            <p>Reservas y entregas de carpas, bolsas de dormir y bastones para Salkantay, Camino Inca y Ausangate.</p>
-            <footer><a href="{{ route('alquileres.index') }}" role="button" class="outline">Ir a Alquileres</a></footer>
-        </article>
+        <h2>Mis entregas de hoy ({{ $misHoy->count() }})</h2>
+        @if ($misHoy->isEmpty())
+            <p>No tienes entregas programadas para hoy.</p>
+        @else
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hora</th>
+                        <th>Cliente</th>
+                        <th>Equipo</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach ($misHoy as $alquiler)
+                    <tr>
+                        <td><strong>{{ $alquiler->fecha_salida->format('H:i') }}</strong></td>
+                        <td>{{ $alquiler->cliente->apellidos }}, {{ $alquiler->cliente->nombres }}</td>
+                        <td>{{ $alquiler->equipo_detalle }}</td>
+                        <td><x-estado-alquiler :estado="$alquiler->estado" /></td>
+                        <td><a href="{{ route('alquileres.show', $alquiler) }}">Ver</a></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        @endif
+    @else
+        <div class="acciones">
+            <a href="{{ route('alquileres.create') }}" role="button">+ Programar alquiler</a>
+            <a href="{{ route('agenda') }}" role="button" class="outline">Agenda del día</a>
+            <a href="{{ route('alquileres.index', ['fecha' => $hoy->toDateString()]) }}" role="button" class="outline">Alquileres de hoy</a>
+        </div>
 
-        <article>
-            <header><strong>🔧 Devoluciones</strong></header>
-            <p>Recepción de equipos al retorno de ruta, revisión de estado técnico y cálculo de penalidades.</p>
-            <footer><a href="{{ route('devoluciones.index') }}" role="button" class="outline">Ir a Devoluciones</a></footer>
-        </article>
-    </div>
+        <div class="grid">
+            <article>
+                <header><strong>🧳 Clientes Turistas</strong></header>
+                <p>Registro de visitantes nacionales y extranjeros mayores de edad, documentos e historial.</p>
+                <footer><a href="{{ route('clientes.index') }}" role="button" class="outline">Ir a Clientes</a></footer>
+            </article>
+
+            @if ($user->tieneRol('administrador'))
+                <article>
+                    <header><strong>👷 Personal de Almacén</strong></header>
+                    <p>Control de turnos, códigos de empleado, vinculación de cuentas y estado operativo.</p>
+                    <footer><a href="{{ route('personal-almacen.index') }}" role="button" class="outline">Ir a Personal</a></footer>
+                </article>
+            @endif
+
+            <article>
+                <header><strong>🧾 Alquileres de Equipos</strong></header>
+                <p>Programación de entregas por bloques de 30 minutos, confirmación y cancelación.</p>
+                <footer><a href="{{ route('alquileres.index') }}" role="button" class="outline">Ir a Alquileres</a></footer>
+            </article>
+
+            <article>
+                <header><strong>🔧 Devoluciones</strong></header>
+                <p>Recepción de equipos al retorno de ruta y revisión de estado técnico.</p>
+                <footer><a href="{{ route('devoluciones.index') }}" role="button" class="outline">Ir a Devoluciones</a></footer>
+            </article>
+        </div>
+    @endif
 @endsection

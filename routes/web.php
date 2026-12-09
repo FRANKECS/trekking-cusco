@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AlquilerController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\DevolucionController;
@@ -49,7 +50,9 @@ Route::middleware('auth')->group(function () {
             ->only(['create', 'store', 'edit', 'update']);
     });
 
-    // Cualquier usuario con sesión (rutas con {id} al final para no chocar con /create)
+    // Cualquier usuario con sesión
+    Route::get('/agenda', AgendaController::class)->name('agenda');
+
     Route::resource('clientes', ClienteController::class)
         ->only(['index', 'show']);
 
